@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piecewise Functions — Interactive Graph</title>
+<style>
+  :root { color-scheme: light; --ink:#202124; --muted:#6b7280; --line:#e5e7eb; --blue:#2563eb; --purple:#8b5cf6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f7f7f8; color:var(--ink); font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .card { max-width:1100px; margin:24px auto; padding:18px; background:#fff; border:1px solid #e7e7e9; border-radius:16px; box-shadow:0 2px 10px #0000000a; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+  h1 { font-size:17px; font-weight:650; margin:0; }
+  .hint { color:var(--muted); font-size:12px; }
+  .layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:16px; align-items:stretch; }
+  .expressions { border:1px solid var(--line); border-radius:12px; padding:13px; }
+  .section-title { color:var(--muted); text-transform:uppercase; letter-spacing:.07em; font-size:10px; font-weight:700; margin:0 0 10px; }
+  .expr { display:flex; gap:9px; padding:9px 0; border-bottom:1px solid #f0f1f2; }
+  .expr:last-of-type { border-bottom:0; }
+  .swatch { width:4px; border-radius:5px; flex:none; }
+  .formula { font-family:Georgia,"Times New Roman",serif; font-size:15px; }
+  .domain { margin-top:4px; color:var(--muted); font-size:12px; }
+  .point-list { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+  .point { display:flex; justify-content:space-between; gap:8px; padding:4px 0; font-size:12px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#111827; margin-right:7px; }
+  .plot-wrap { min-width:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#fff; position:relative; }
+  svg { display:block; width:100%; height:530px; touch-action:none; cursor:grab; }
+  svg.dragging { cursor:grabbing; }
+  .controls { display:flex; justify-content:flex-end; gap:7px; padding:9px 12px; border-top:1px solid var(--line); }
+  button { background:#fff; border:1px solid #d7d9dd; border-radius:8px; padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  button:hover { background:#f5f6f7; }
+  .footer { color:var(--muted); font-size:11px; margin-top:11px; }
+  @media(max-width:720px) { .layout { grid-template-columns:1fr; } svg { height:430px; } .card { margin:8px; padding:12px; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <h1>Interactive function graph</h1>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+  <div class="layout">
+    <aside class="expressions">
+      <div class="section-title">Expressions</div>
+      <div class="expr">
+        <span class="swatch" style="background:#2563eb"></span>
+        <div><div class="formula"><i>g</i>(x) = x³ − x² − 4x + 4</div><div class="domain">−2 ≤ x ≤ 2</div></div>
+      </div>
+      <div class="expr">
+        <span class="swatch" style="background:#8b5cf6"></span>
+        <div><div class="formula"><i>f</i>(x) = −x² + 8x − 12</div><div class="domain">2 ≤ x ≤ 6</div></div>
+      </div>
+      <div class="point-list">
+        <div class="section-title">Specified points</div>
+        <div class="point"><span><i>m</i> = (1 − √13)/3</span><b>−0.869</b></div>
+        <div class="point"><span><i>n</i> = (1 + √13)/3</span><b>1.535</b></div>
+        <div class="point"><span>(m, g(m))</span><b>(−0.869, 6.065)</b></div>
+        <div class="point"><span>(n, g(n))</span><b>(1.535, −0.879)</b></div>
+        <div class="point"><span>(−2, 0)</span><b>(−2, 0)</b></div>
+        <div class="point"><span>(2, 0)</span><b>(2, 0)</b></div>
+        <div class="point"><span>(6, 0)</span><b>(6, 0)</b></div>
+        <div class="point"><span>(4, 4)</span><b>(4, 4)</b></div>
+      </div>
+    </aside>
+    <main class="plot-wrap">
+      <svg id="plot" viewBox="0 0 760 530" role="img" aria-label="Graph of two restricted functions with specified points"></svg>
+      <div class="controls">
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+        <button id="zoomIn" aria-label="Zoom in">+</button>
+        <button id="reset">Reset view</button>
+      </div>
+    </main>
+  </div>
+  <div class="footer">The curves are restricted to their stated domains. Point coordinates are shown to three decimal places where needed.</div>
+</div>
+<script>
+(() => {
+  const svg = document.getElementById('plot');
+  const W=760,H=530, pad={l:58,r:22,t:20,b:44};
+  let view={xmin:-3,xmax:7,ymin:-2,ymax:8};
+  const NS='http://www.w3.org/2000/svg';
+  const g=x=>x*x*x-x*x-4*x+4, f=x=>-x*x+8*x-12;
+  const m=(1-Math.sqrt(13))/3, n=(1+Math.sqrt(13))/3;
+  const pts=[
+    {x:m,y:g(m),label:'(m, g(m))',dx:-12,dy:-13,anchor:'end'},
+    {x:n,y:g(n),label:'(n, g(n))',dx:12,dy:19,anchor:'start'},
+    {x:-2,y:0,label:'(−2, 0)',dx:-8,dy:19,anchor:'end'},
+    {x:2,y:0,label:'(2, 0)',dx:9,dy:19,anchor:'start'},
+    {x:6,y:0,label:'(6, 0)',dx:0,dy:19,anchor:'middle'},
+    {x:4,y:4,label:'(4, 4)',dx:10,dy:-11,anchor:'start'}
+  ];
+  function el(tag,attrs={},parent=svg,text=''){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text)e.textContent=text;parent.appendChild(e);return e;}
+  function sx(x){return pad.l+(x-view.xmin)/(view.xmax-view.xmin)*(W-pad.l-pad.r);}
+  function sy(y){return H-pad.b-(y-view.ymin)/(view.ymax-view.ymin)*(H-pad.t-pad.b);}
+  function niceStep(span){const raw=span/10,p=Math.pow(10,Math.floor(Math.log10(raw))),q=raw/p;return (q<1.5?1:q<3.5?2:q<7.5?5:10)*p;}
+  function path(fn,a,b){let d='';const N=240;for(let i=0;i<=N;i++){const x=a+(b-a)*i/N,y=fn(x);d+=(i?'L':'M')+sx(x).toFixed(2)+','+sy(y).toFixed(2)+' ';}return d;}
+  function draw(){
+    svg.innerHTML='';
+    el('rect',{x:0,y:0,width:W,height:H,fill:'#fff'});
+    const dx=niceStep(view.xmax-view.xmin),dy=niceStep(view.ymax-view.ymin);
+    for(let x=Math.ceil(view.xmin/dx)*dx;x<=view.xmax+1e-8;x+=dx){
+      el('line',{x1:sx(x),y1:pad.t,x2:sx(x),y2:H-pad.b,stroke:'#e9ebef','stroke-width':1});
+      if(Math.abs(x)>1e-8)el('text',{x:sx(x),y:sy(0)+17,'text-anchor':'middle',fill:'#69707b','font-size':12},svg,String(Number(x.toFixed(4))));
+    }
+    for(let y=Math.ceil(view.ymin/dy)*dy;y<=view.ymax+1e-8;y+=dy){
+      el('line',{x1:pad.l,y1:sy(y),x2:W-pad.r,y2:sy(y),stroke:'#e9ebef','stroke-width':1});
+      if(Math.abs(y)>1e-8)el('text',{x:pad.l-10,y:sy(y)+4,'text-anchor':'end',fill:'#69707b','font-size':12},svg,String(Number(y.toFixed(4))));
+    }
+    if(view.xmin<=0&&view.xmax>=0)el('line',{x1:sx(0),y1:pad.t,x2:sx(0),y2:H-pad.b,stroke:'#4b5563','stroke-width':1.5});
+    if(view.ymin<=0&&view.ymax>=0)el('line',{x1:pad.l,y1:sy(0),x2:W-pad.r,y2:sy(0),stroke:'#4b5563','stroke-width':1.5});
+    el('text',{x:W-pad.r+3,y:sy(0)+4,fill:'#4b5563','font-size':13},svg,'x');
+    el('text',{x:sx(0)+8,y:pad.t+10,fill:'#4b5563','font-size':13},svg,'y');
+    el('path',{d:path(g,-2,2),fill:'none',stroke:'#2563eb','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'});
+    el('path',{d:path(f,2,6),fill:'none',stroke:'#8b5cf6','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'});
+    pts.forEach(p=>{
+      el('circle',{cx:sx(p.x),cy:sy(p.y),r:4.6,fill:'#111827',stroke:'#fff','stroke-width':1.5});
+      el('text',{x:sx(p.x)+p.dx,y:sy(p.y)+p.dy,'text-anchor':p.anchor,fill:'#202124','font-size':12,'font-weight':550,stroke:'#fff','stroke-width':3,'paint-order':'stroke'},svg,p.label);
+    });
+    el('text',{x:W/2,y:H-9,'text-anchor':'middle',fill:'#69707b','font-size':12},svg,'x');
+  }
+  function zoom(factor,cx=W/2,cy=H/2){
+    const x=view.xmin+(cx-pad.l)/(W-pad.l-pad.r)*(view.xmax-view.xmin);
+    const y=view.ymax-(cy-pad.t)/(H-pad.t-pad.b)*(view.ymax-view.ymin);
+    const xr=(view.xmax-view.xmin)*factor,yr=(view.ymax-view.ymin)*factor;
+    const fx=(cx-pad.l)/(W-pad.l-pad.r),fy=(cy-pad.t)/(H-pad.t-pad.b);
+    view={xmin:x-fx*xr,xmax:x+(1-fx)*xr,ymin:y-(1-fy)*yr,ymax:y+fy*yr};draw();
+  }
+  document.getElementById('zoomIn').onclick=()=>zoom(.8);
+  document.getElementById('zoomOut').onclick=()=>zoom(1.25);
+  document.getElementById('reset').onclick=()=>{view={xmin:-3,xmax:7,ymin:-2,ymax:8};draw();};
+  let drag=null;
+  svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,v:{...view}};svg.classList.add('dragging');svg.setPointerCapture(e.pointerId);});
+  svg.addEventListener('pointermove',e=>{if(!drag)return;const r=svg.getBoundingClientRect(),dx=(e.clientX-drag.x)/r.width*(W-pad.l-pad.r)*(drag.v.xmax-drag.v.xmin)/(W-pad.l-pad.r),dy=(e.clientY-drag.y)/r.height*(H-pad.t-pad.b)*(drag.v.ymax-drag.v.ymin)/(H-pad.t-pad.b);view={xmin:drag.v.xmin-dx,xmax:drag.v.xmax-dx,ymin:drag.v.ymin+dy,ymax:drag.v.ymax+dy};draw();});
+  function end(){drag=null;svg.classList.remove('dragging');}
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),cx=(e.clientX-r.left)/r.width*W,cy=(e.clientY-r.top)/r.height*H;zoom(e.deltaY<0?.88:1.14,cx,cy);},{passive:false});
+  draw();
+})();
+</script>
+</body>
+</html>
